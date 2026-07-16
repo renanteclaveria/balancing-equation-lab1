@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Equation Balancer Lab</title>
+<style>
+  :root{
+    --bg:#0F1B2D;
+    --surface:#16263D;
+    --surface2:#1E3450;
+    --chalk:#F2EDE4;
+    --chalk-dim:#B9C2CC;
+    --gold:#FFA94D;
+    --gold-dim:#C97D34;
+    --coral:#E5484D;
+    --green:#5FD068;
+    --sage:#7FA9C9;
+    --sage-line:rgba(255,255,255,0.09);
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0; height:100%; background:var(--bg); color:var(--chalk); font-family:var(--sans); overscroll-behavior:none;}
+  body{
+    background-image:
+      radial-gradient(circle at 15% 8%, rgba(255,255,255,0.025) 0, transparent 45%),
+      radial-gradient(circle at 85% 92%, rgba(255,255,255,0.02) 0, transparent 45%);
+    min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding:18px 14px 34px;
+  }
+  .frame{ width:100%; max-width:680px; }
+  .eyebrow{
+    font-family:var(--mono); font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--sage); margin:0 0 4px;
+  }
+  h1{ font-size:26px; margin:0 0 6px; font-weight:700; letter-spacing:-0.01em; }
+  .sub{ color:var(--chalk-dim); font-size:14px; line-height:1.5; margin:0 0 18px; }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--sage-line);
+    border-radius:14px;
+    padding:20px;
+    margin-bottom:14px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 10px 24px rgba(0,0,0,0.25);
+  }
+
+  label{ display:block; font-size:12px; color:var(--sage); text-transform:uppercase; letter-spacing:.08em; margin:14px 0 6px; }
+  label:first-child{ margin-top:0; }
+  input[type=text]{
+    width:100%; padding:12px 12px; border-radius:9px; border:1px solid var(--sage-line);
+    background:var(--surface2); color:var(--chalk); font-size:16px; font-family:var(--sans);
+  }
+  input::placeholder{ color:var(--chalk-dim); opacity:.6; }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    background:var(--gold); color:#0F1B2D; border:none; border-radius:10px;
+    font-weight:700; font-size:16px; padding:14px 20px; cursor:pointer;
+    width:100%; margin-top:16px; transition:transform .12s ease, filter .12s ease;
+  }
+  .btn:active{ transform:scale(.98); filter:brightness(.95); }
+  .btn.secondary{ background:transparent; color:var(--chalk); border:1px solid var(--sage-line); }
+  .btn.small{ width:auto; padding:9px 14px; font-size:13px; margin-top:0; }
+
+  .hidden{ display:none !important; }
+
+  /* ---- Topbar ---- */
+  .topbar{
+    display:flex; align-items:center; gap:8px;
+    background:linear-gradient(180deg, var(--surface2), var(--surface));
+    border:1px solid var(--sage-line); border-radius:12px;
+    padding:10px 12px; margin-bottom:10px;
+  }
+  .topbar-stat{
+    font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+    color:var(--chalk-dim); flex:1; text-align:center;
+  }
+  .topbar-stat b{ display:block; font-size:16px; color:var(--chalk); font-weight:700; margin-top:1px; letter-spacing:0; text-transform:none; font-family:var(--sans); }
+  .topbar-stat.time b{ color:var(--gold); }
+  .btn.startover{
+    width:auto; margin:0; padding:9px 14px; font-size:12px;
+    background:var(--surface); color:var(--chalk); border:1px solid var(--sage-line);
+  }
+  .tier-tag{
+    font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--sage); border:1px solid var(--sage-line); border-radius:20px; padding:4px 10px;
+  }
+
+  /* ---- HP bars (arcade battle) ---- */
+  .hp-panel{ display:flex; flex-direction:column; gap:9px; margin-bottom:12px; }
+  .hp-row{ display:flex; flex-direction:column; gap:4px; }
+  .hp-label{ display:flex; justify-content:space-between; align-items:center; font-family:var(--mono); font-size:12.5px; font-weight:700; color:var(--chalk); }
+  .hp-label .who{ display:flex; align-items:center; gap:6px; }
+  .hp-track{ height:15px; border-radius:8px; background:var(--surface2); border:1px solid var(--sage-line); overflow:hidden; }
+  .hp-fill{ height:100%; border-radius:8px; transition:width .35s ease; }
+  .hp-fill.worm{ background:linear-gradient(90deg, #E5484D, #B8323A); }
+  .hp-fill.player{ background:linear-gradient(90deg, #5FD068, #3B9E4C); }
+
+  /* ---- Street-Fighter-style battle header (avatars + HP) ---- */
+  .battle-header{
+    position:relative; display:flex; align-items:flex-start; justify-content:center;
+    gap:10px; margin-bottom:12px;
+  }
+  .fighter{ flex:1; max-width:170px; display:flex; flex-direction:column; align-items:center; gap:7px; }
+  .fighter-name{
+    font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.08em;
+    color:var(--chalk-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;
+  }
+  .portrait-frame{
+    width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:30px; background:radial-gradient(circle at 35% 30%, var(--surface2), var(--surface));
+    border:2px solid var(--sage-line); box-shadow:0 4px 14px rgba(0,0,0,.35);
+    position:relative; z-index:2;
+  }
+  .fighter-worm .portrait-frame{ border-color:var(--coral); }
+  .fighter-player .portrait-frame{ border-color:var(--green); }
+  .fighter .hp-track{ position:relative; width:100%; height:16px; }
+  .hp-pct{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-size:10px; font-weight:800; color:#fff;
+    text-shadow:0 1px 2px rgba(0,0,0,.65); pointer-events:none; letter-spacing:.02em;
+  }
+  .vs-mark{
+    align-self:center; flex:0 0 auto; font-family:var(--mono); font-weight:800; font-size:13px;
+    color:var(--gold); padding:0 2px; margin-top:18px;
+  }
+  .knife{
+    position:absolute; top:30px; left:50%; font-size:22px; opacity:0; pointer-events:none; z-index:5;
+    transform:translate(-50%,-50%);
+  }
+  @keyframes knifeToLeft{
+    0%{ opacity:0; left:82%; transform:translate(-50%,-50%) rotate(15deg) scale(.85); }
+    12%{ opacity:1; }
+    85%{ opacity:1; }
+    100%{ opacity:0; left:18%; transform:translate(-50%,-50%) rotate(-375deg) scale(1.1); }
+  }
+  @keyframes knifeToRight{
+    0%{ opacity:0; left:18%; transform:translate(-50%,-50%) rotate(-15deg) scale(.85); }
+    12%{ opacity:1; }
+    85%{ opacity:1; }
+    100%{ opacity:0; left:82%; transform:translate(-50%,-50%) rotate(375deg) scale(1.1); }
+  }
+  .knife.fly-left{ animation:knifeToLeft .6s ease-out forwards; }
+  .knife.fly-right{ animation:knifeToRight .6s ease-out forwards; }
+  @keyframes lungeLeft{ 0%,100%{ transform:translateX(0); } 40%{ transform:translateX(-9px) scale(1.08); } }
+  @keyframes lungeRight{ 0%,100%{ transform:translateX(0); } 40%{ transform:translateX(9px) scale(1.08); } }
+  .portrait-frame.lunge-left{ animation:lungeLeft .5s ease; }
+  .portrait-frame.lunge-right{ animation:lungeRight .5s ease; }
+  @keyframes hitShake{
+    0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-6px); }
+    40%{ transform:translateX(6px); } 60%{ transform:translateX(-4px); } 80%{ transform:translateX(4px); }
+  }
+  @keyframes hitFlash{
+    0%{ filter:brightness(1); } 30%{ filter:brightness(2.1) saturate(0) sepia(1) hue-rotate(-50deg); }
+    100%{ filter:brightness(1); }
+  }
+  .portrait-frame.hit{ animation:hitShake .45s ease, hitFlash .45s ease; }
+
+  /* ---- Orientation toggle ---- */
+  .orientation-btn{
+    position:fixed; top:10px; right:10px; z-index:60;
+    background:var(--surface2); color:var(--chalk); border:1px solid var(--sage-line);
+    border-radius:20px; padding:7px 13px; font-size:12px; font-family:var(--mono);
+    cursor:pointer; letter-spacing:.04em; box-shadow:0 4px 12px rgba(0,0,0,.3);
+  }
+  .orientation-btn:active{ transform:scale(.96); }
+  .frame{ transition:max-width .25s ease; }
+  body.landscape-mode .frame{ max-width:1040px; }
+  body.landscape-mode #screen-game{ column-count:2; column-gap:20px; }
+  body.landscape-mode #screen-game > *{ break-inside:avoid; -webkit-column-break-inside:avoid; margin-bottom:14px; }
+  body.landscape-mode .topbar,
+  body.landscape-mode .battle-header{ column-span:all; -webkit-column-span:all; }
+
+  /* ---- PhET-style reaction chambers ---- */
+  .phet-stage{ display:flex; align-items:center; gap:8px; margin-bottom:2px; }
+  .chamber{
+    flex:1; position:relative; height:170px;
+    background:var(--surface); border:2px solid var(--surface2); border-radius:16px;
+    overflow:hidden;
+  }
+  .chamber-label{
+    position:absolute; top:9px; left:11px; font-family:var(--mono); font-size:10px;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--sage); font-weight:700;
+  }
+  .chamber-molecules{
+    position:absolute; right:10px; bottom:10px; left:10px; top:32px;
+    display:flex; flex-wrap:wrap-reverse; align-content:flex-end; justify-content:flex-end; gap:6px;
+  }
+  .stage-arrow{ flex:0 0 auto; font-size:30px; color:var(--gold); font-weight:700; }
+
+  .check-row{ text-align:center; margin:10px 0 12px; }
+  .check-row .btn{ width:auto; padding:12px 40px; margin:0; display:inline-flex; }
+
+  .formula-stage{
+    display:flex; align-items:flex-start; gap:10px; margin-bottom:14px; overflow-x:auto;
+  }
+  .formula-side{
+    flex:1; display:flex; align-items:flex-start; justify-content:center; flex-wrap:wrap; gap:12px; min-width:max-content;
+  }
+  .formula-plus.formula-arrow{ font-size:24px; color:var(--gold); align-self:center; flex:0 0 auto; }
+  .formula-plus.mid-plus{ color:var(--sage); font-size:20px; align-self:center; }
+
+  .species{ display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .coef-formula-row{ display:flex; align-items:center; gap:8px; }
+  .formula-caption{ white-space:nowrap; letter-spacing:.01em; font-size:16px; color:var(--chalk); font-weight:600; font-family:var(--mono); }
+  .coef-stepper-v{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .coef-btn{
+    width:30px; height:19px; border-radius:6px; border:1px solid var(--sage-line);
+    background:var(--surface2); color:var(--chalk); font-size:11px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; line-height:1;
+  }
+  .coef-btn:active{ background:var(--sage); color:#0F1B2D; }
+  .coef-val{
+    min-width:22px; text-align:center; font-size:17px; font-weight:700; color:var(--gold);
+    font-family:var(--mono);
+  }
+
+  /* ---- Molecule cluster ---- */
+  .molecule-cluster{
+    display:flex; flex-wrap:wrap; align-content:center; justify-content:center;
+    gap:3px; width:52px; min-height:34px; padding:5px;
+    background:var(--surface2); border:1px solid var(--sage-line); border-radius:12px;
+  }
+  .molecule-more{
+    display:flex; align-items:center; justify-content:center;
+    width:52px; min-height:34px; border-radius:12px;
+    background:var(--surface2); border:1px dashed var(--sage-line);
+    font-family:var(--mono); font-size:12px; color:var(--sage);
+  }
+  .atom-dot{
+    width:14px; height:14px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:6.5px; font-weight:800; font-family:var(--mono);
+    box-shadow:0 1px 2px rgba(0,0,0,0.35);
+    line-height:1;
+  }
+
+  /* ---- Tally ledger ---- */
+  .ledger-title{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.12em; color:var(--sage); margin:2px 0 10px; }
+  .ledger{ display:flex; flex-direction:column; gap:8px; }
+  .ledger-row{
+    display:grid; grid-template-columns: 50px 1fr 1fr; align-items:center; gap:10px;
+    padding:7px 8px; border-radius:8px; background:var(--surface2);
+    border:1px solid transparent;
+  }
+  .el-symbol{ font-family:var(--mono); font-weight:700; font-size:15px; color:var(--chalk); }
+  .tally{ display:flex; align-items:center; gap:2px; flex-wrap:wrap; }
+  .tick{ width:2px; height:16px; background:var(--chalk-dim); border-radius:1px; }
+  .tick-group{ display:flex; align-items:flex-end; margin-right:6px; position:relative; }
+  .tick-slash{ position:absolute; width:20px; height:2px; background:var(--chalk-dim); top:7px; left:-2px; transform:rotate(-25deg); }
+  .tally-count{ font-family:var(--mono); font-size:12px; color:var(--chalk-dim); margin-left:4px; }
+  .side-label{ font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:var(--sage); text-align:center; margin-bottom:2px; }
+
+  .status-banner{
+    text-align:center; font-family:var(--mono); font-size:14px; padding:10px; border-radius:9px;
+    margin-bottom:12px; border:1px solid var(--sage-line); color:var(--chalk-dim);
+  }
+
+  .actions-row{ display:flex; gap:10px; }
+  .actions-row .btn{ margin-top:0; }
+
+  .feedback-flash{
+    position:fixed; inset:0; pointer-events:none; display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-size:15px; font-weight:700; letter-spacing:.05em;
+    opacity:0; z-index:50;
+  }
+  .feedback-flash.show{ animation: flashPop .8s ease forwards; }
+  @keyframes flashPop{
+    0%{ opacity:0; transform:scale(.9);}
+    15%{ opacity:1; transform:scale(1);}
+    75%{ opacity:1; }
+    100%{ opacity:0; }
+  }
+  .feedback-flash .pill{ background:var(--surface); border:1px solid var(--gold); color:var(--gold); padding:14px 26px; border-radius:40px; box-shadow:0 8px 30px rgba(0,0,0,0.4);}
+  .feedback-flash.wrong .pill{ border-color:var(--coral); color:var(--coral); }
+
+  table.results{ width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; }
+  table.results td{ padding:8px 6px; border-bottom:1px solid var(--sage-line); }
+  table.results td:last-child{ text-align:right; font-family:var(--mono); color:var(--gold); }
+
+  .lb-row{ display:flex; justify-content:space-between; padding:8px 4px; border-bottom:1px solid var(--sage-line); font-size:14px; }
+  .lb-row:last-child{ border-bottom:none; }
+  .lb-rank{ color:var(--sage); font-family:var(--mono); width:26px; }
+
+  footer.credit{ text-align:center; color:var(--sage); font-size:11px; margin-top:20px; opacity:.6; font-family:var(--mono); }
+
+  /* ---- Intro-style setup screen (matches the Atom Counting Lab intro) ---- */
+  .hero-emoji{ font-size:56px; text-align:center; margin-bottom:2px; filter:drop-shadow(0 0 16px rgba(255,169,77,0.35)); }
+  .setup-row{ display:flex; gap:10px; }
+  .setup-row > div{ flex:1; }
+  select.select-input{
+    width:100%; padding:12px 12px; border-radius:9px; border:1px solid var(--sage-line);
+    background:var(--surface2); color:var(--chalk); font-size:15px; font-family:var(--sans);
+    -webkit-appearance:none; appearance:none;
+  }
+  select.select-input:invalid{ color:var(--chalk-dim); }
+  .heads-up{ font-size:12.5px; color:var(--chalk-dim); text-align:center; margin:12px 0 4px; }
+  .small-link{ text-align:center; font-size:13px; color:var(--sage); margin-top:12px; text-decoration:underline; cursor:pointer; }
+  .setup-error{
+    display:none; text-align:center; font-size:13px; color:var(--coral);
+    background:rgba(229,72,77,0.1); border:1px solid var(--coral); border-radius:9px;
+    padding:9px 12px; margin-top:12px;
+  }
+  .setup-error.show{ display:block; }
+  .lb-preview{ margin-top:14px; }
+</style>
+</head>
+<body>
+<button id="orientation-toggle" class="orientation-btn" title="Switch layout orientation">📱 Portrait</button>
+<div class="frame">
+
+  <!-- SCREEN: SETUP -->
+  <section id="screen-setup">
+    <div class="hero-emoji">🧪</div>
+    <p class="eyebrow" style="text-align:center;">Chemistry &middot; MATATAG &middot; Arcade Mode</p>
+    <h1 style="text-align:center;">Equation Balancer Lab</h1>
+    <p class="sub" style="text-align:center; max-width:360px; margin-left:auto; margin-right:auto;">Battle the Balance Worm! Correct equations deal damage — wrong tries and timeouts cost you health. Whoever's left standing wins.</p>
+
+    <div class="card">
+      <label for="in-name">Student name</label>
+      <input type="text" id="in-name" placeholder="Full name" autocomplete="off" maxlength="40">
+      <div class="setup-row">
+        <div>
+          <label for="in-grade">Grade level</label>
+          <input type="text" id="in-grade" placeholder="e.g. 10" autocomplete="off">
+        </div>
+        <div>
+          <label for="in-section">Section</label>
+          <input type="text" id="in-section" placeholder="e.g. Rizal" autocomplete="off">
+        </div>
+      </div>
+      <label for="in-teacher">Teacher</label>
+      <select id="in-teacher" class="select-input" required>
+        <option value="" disabled selected>Select Your Teacher</option>
+        <option value="Mark John R. Battad">Mark John R. Battad</option>
+        <option value="Shela May O. Barra">Shela May O. Barra</option>
+        <option value="Michelle E. Claveria">Michelle E. Claveria</option>
+        <option value="Renante C. Claveria">Renante C. Claveria</option>
+        <option value="Mylene P. Cojuangco">Mylene P. Cojuangco</option>
+        <option value="Rowena C. Cumal">Rowena C. Cumal</option>
+        <option value="Lovelyann B. Daniel">Lovelyann B. Daniel</option>
+        <option value="Sri Laine C. Parungao">Sri Laine C. Parungao</option>
+      </select>
+
+      <div class="setup-error" id="setup-error"></div>
+      <p class="heads-up">⏱ Heads up: the timer starts the moment you press Start.</p>
+      <button class="btn" id="btn-start">Start the battle</button>
+      <div class="small-link" id="btn-view-lb">View Leaderboard</div>
+      <div class="lb-preview hidden" id="lb-preview-wrap">
+        <div class="ledger-title">Local leaderboard</div>
+        <div id="leaderboard-preview"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ledger-title">Battle rules</div>
+      <p class="sub" style="margin-bottom:6px;">You and the Worm both start at <b style="color:var(--chalk)">100% HP</b>.</p>
+      <p class="sub" style="margin-bottom:6px;">✅ Balance it right — the Worm takes <b style="color:var(--gold)">5%</b> damage (Easy), <b style="color:var(--gold)">7%</b> (Medium), or <b style="color:var(--gold)">8%</b> (Hard).</p>
+      <p class="sub" style="margin-bottom:6px;">❌ Wrong try or ⏱️ time runs out — <b style="color:var(--coral)">you</b> take that same damage instead.</p>
+      <p class="sub" style="margin-bottom:0;">After all 15 equations, whoever has more HP left wins the battle.</p>
+    </div>
+  </section>
+
+  <!-- SCREEN: GAME -->
+  <section id="screen-game" class="hidden">
+    <div class="topbar">
+      <div class="topbar-stat">Level<b id="hud-level">1</b></div>
+      <div class="topbar-stat">Challenge<b id="hud-round">1 of 15</b></div>
+      <div class="topbar-stat time">Time<b id="hud-time">45</b></div>
+      <div class="topbar-stat">Score<b id="hud-score">0</b></div>
+      <button class="btn small startover" id="btn-start-over">Start Over</button>
+    </div>
+
+    <div class="battle-header" id="battle-header">
+      <div class="fighter fighter-worm" id="fighter-worm">
+        <div class="portrait-frame">🪱</div>
+        <div class="fighter-name">Balance Worm</div>
+        <div class="hp-track"><div class="hp-fill worm" id="worm-hp-fill" style="width:100%"></div><div class="hp-pct" id="worm-hp-text">100%</div></div>
+      </div>
+      <div class="vs-mark">VS</div>
+      <div class="fighter fighter-player" id="fighter-player">
+        <div class="portrait-frame">🧑‍🔬</div>
+        <div class="fighter-name">You</div>
+        <div class="hp-track"><div class="hp-fill player" id="player-hp-fill" style="width:100%"></div><div class="hp-pct" id="player-hp-text">100%</div></div>
+      </div>
+      <div class="knife" id="knife">🔪</div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <span class="tier-tag" id="tier-tag">EASY</span>
+      <span class="tier-tag" id="type-tag">Combination</span>
+    </div>
+
+    <div class="phet-stage">
+      <div class="chamber">
+        <div class="chamber-label">Reactants</div>
+        <div class="chamber-molecules" id="chamber-reactants"></div>
+      </div>
+      <div class="stage-arrow">→</div>
+      <div class="chamber">
+        <div class="chamber-label">Products</div>
+        <div class="chamber-molecules" id="chamber-products"></div>
+      </div>
+    </div>
+
+    <div class="check-row">
+      <button class="btn" id="btn-check">Check</button>
+    </div>
+
+    <div class="formula-stage">
+      <div class="formula-side" id="formula-reactants"></div>
+      <div class="formula-plus formula-arrow">→</div>
+      <div class="formula-side" id="formula-products"></div>
+    </div>
+
+    <div class="status-banner" id="status-banner">Set your coefficients, then hit Check.</div>
+
+    <div class="card">
+      <div class="ledger-title">Atom tally ledger</div>
+      <div style="display:grid; grid-template-columns:50px 1fr 1fr; margin-bottom:4px;">
+        <div></div>
+        <div class="side-label">Reactants</div>
+        <div class="side-label">Products</div>
+      </div>
+      <div class="ledger" id="ledger"></div>
+    </div>
+
+    <div class="actions-row">
+      <button class="btn secondary" id="btn-reveal">Reveal answer</button>
+    </div>
+  </section>
+
+  <!-- SCREEN: RESULTS -->
+  <section id="screen-results" class="hidden">
+    <p class="eyebrow">Battle complete</p>
+    <h1 id="results-headline">Nice work on the board.</h1>
+    <div class="card">
+      <table class="results">
+        <tr><td>Outcome</td><td id="res-outcome">—</td></tr>
+        <tr><td>Worm HP remaining</td><td id="res-worm-hp">0%</td></tr>
+        <tr><td>Your HP remaining</td><td id="res-player-hp">100%</td></tr>
+        <tr><td>Final score</td><td id="res-score">0</td></tr>
+        <tr><td>Correct on first try</td><td id="res-firsttry">0 / 15</td></tr>
+        <tr><td>Speed bonus earned</td><td id="res-speed">0</td></tr>
+        <tr><td>Total time</td><td id="res-time">0:00</td></tr>
+      </table>
+      <button class="btn" id="btn-submit">Submit to Master Record</button>
+      <p class="sub" id="submit-status" style="margin-top:10px; text-align:center;"></p>
+    </div>
+    <div class="card">
+      <div class="ledger-title">Local leaderboard</div>
+      <div id="leaderboard"></div>
+    </div>
+    <button class="btn secondary" id="btn-again">Play again</button>
+  </section>
+
+  <footer class="credit">Equation Balancer Lab · Offline HTML tool</footer>
+</div>
+
+<div class="feedback-flash" id="flash"><div class="pill" id="flash-text"></div></div>
+
+<script>
+/* ============ CONFIG ============ */
+// Paste your existing Google Apps Script Web App URL (same one used by
+// Parts of a Robot / Compound Naming Lab) to log scores to the Master Record sheet.
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw7aB5zs9Q3OOtIT9vA7dHNplBXBTbeBSoLdYG9pLOWE4ftEmmYOO3Xh4CkMxJkYE4dYg/exec";
+const QUIZ_TITLE = "Balancing Chemical Equations";
+const LB_KEY = "eqBalancerLeaderboard";
+
+/* ============ EQUATION POOLS ============ */
+// atoms: element counts for ONE unit of the formula.
+// Each tier is now a POOL — a battle draws 5 random, non-repeating
+// equations from each pool (Easy for rounds 1-5, Medium for 6-10, Hard for 11-15).
+const EASY_POOL = [
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"H₂", atoms:{H:2}, ans:2},{f:"O₂", atoms:{O:2}, ans:1}],
+    products:[{f:"H₂O", atoms:{H:2,O:1}, ans:2}] },
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"Mg", atoms:{Mg:1}, ans:2},{f:"O₂", atoms:{O:2}, ans:1}],
+    products:[{f:"MgO", atoms:{Mg:1,O:1}, ans:2}] },
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"N₂", atoms:{N:2}, ans:1},{f:"H₂", atoms:{H:2}, ans:3}],
+    products:[{f:"NH₃", atoms:{N:1,H:3}, ans:2}] },
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"Na", atoms:{Na:1}, ans:2},{f:"Cl₂", atoms:{Cl:2}, ans:1}],
+    products:[{f:"NaCl", atoms:{Na:1,Cl:1}, ans:2}] },
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"Zn", atoms:{Zn:1}, ans:2},{f:"O₂", atoms:{O:2}, ans:1}],
+    products:[{f:"ZnO", atoms:{Zn:1,O:1}, ans:2}] },
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"H₂", atoms:{H:2}, ans:1},{f:"Cl₂", atoms:{Cl:2}, ans:1}],
+    products:[{f:"HCl", atoms:{H:1,Cl:1}, ans:2}] },
+  { tier:"Easy", type:"Combustion", time:45, base:10,
+    reactants:[{f:"C", atoms:{C:1}, ans:1},{f:"O₂", atoms:{O:2}, ans:1}],
+    products:[{f:"CO₂", atoms:{C:1,O:2}, ans:1}] },
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"K", atoms:{K:1}, ans:2},{f:"Cl₂", atoms:{Cl:2}, ans:1}],
+    products:[{f:"KCl", atoms:{K:1,Cl:1}, ans:2}] },
+  { tier:"Easy", type:"Combination", time:45, base:10,
+    reactants:[{f:"Ca", atoms:{Ca:1}, ans:2},{f:"O₂", atoms:{O:2}, ans:1}],
+    products:[{f:"CaO", atoms:{Ca:1,O:1}, ans:2}] },
+  { tier:"Easy", type:"Combustion", time:45, base:10,
+    reactants:[{f:"S", atoms:{S:1}, ans:1},{f:"O₂", atoms:{O:2}, ans:1}],
+    products:[{f:"SO₂", atoms:{S:1,O:2}, ans:1}] },
+];
+
+const MEDIUM_POOL = [
+  { tier:"Medium", type:"Combination", time:60, base:15,
+    reactants:[{f:"Fe", atoms:{Fe:1}, ans:4},{f:"O₂", atoms:{O:2}, ans:3}],
+    products:[{f:"Fe₂O₃", atoms:{Fe:2,O:3}, ans:2}] },
+  { tier:"Medium", type:"Combustion", time:60, base:15,
+    reactants:[{f:"C₃H₈", atoms:{C:3,H:8}, ans:1},{f:"O₂", atoms:{O:2}, ans:5}],
+    products:[{f:"CO₂", atoms:{C:1,O:2}, ans:3},{f:"H₂O", atoms:{H:2,O:1}, ans:4}] },
+  { tier:"Medium", type:"Decomposition", time:60, base:15,
+    reactants:[{f:"KClO₃", atoms:{K:1,Cl:1,O:3}, ans:2}],
+    products:[{f:"KCl", atoms:{K:1,Cl:1}, ans:2},{f:"O₂", atoms:{O:2}, ans:3}] },
+  { tier:"Medium", type:"Single Replacement", time:60, base:15,
+    reactants:[{f:"Al", atoms:{Al:1}, ans:2},{f:"HCl", atoms:{H:1,Cl:1}, ans:6}],
+    products:[{f:"AlCl₃", atoms:{Al:1,Cl:3}, ans:2},{f:"H₂", atoms:{H:2}, ans:3}] },
+  { tier:"Medium", type:"Double Replacement", time:60, base:15,
+    reactants:[{f:"Pb(NO₃)₂", atoms:{Pb:1,N:2,O:6}, ans:1},{f:"KI", atoms:{K:1,I:1}, ans:2}],
+    products:[{f:"PbI₂", atoms:{Pb:1,I:2}, ans:1},{f:"KNO₃", atoms:{K:1,N:1,O:3}, ans:2}] },
+  { tier:"Medium", type:"Decomposition", time:60, base:15,
+    reactants:[{f:"CaCO₃", atoms:{Ca:1,C:1,O:3}, ans:1}],
+    products:[{f:"CaO", atoms:{Ca:1,O:1}, ans:1},{f:"CO₂", atoms:{C:1,O:2}, ans:1}] },
+  { tier:"Medium", type:"Double Replacement", time:60, base:15,
+    reactants:[{f:"AgNO₃", atoms:{Ag:1,N:1,O:3}, ans:2},{f:"BaCl₂", atoms:{Ba:1,Cl:2}, ans:1}],
+    products:[{f:"AgCl", atoms:{Ag:1,Cl:1}, ans:2},{f:"Ba(NO₃)₂", atoms:{Ba:1,N:2,O:6}, ans:1}] },
+  { tier:"Medium", type:"Double Replacement", time:60, base:15,
+    reactants:[{f:"NaOH", atoms:{Na:1,O:1,H:1}, ans:2},{f:"H₂SO₄", atoms:{H:2,S:1,O:4}, ans:1}],
+    products:[{f:"Na₂SO₄", atoms:{Na:2,S:1,O:4}, ans:1},{f:"H₂O", atoms:{H:2,O:1}, ans:2}] },
+  { tier:"Medium", type:"Combination", time:60, base:15,
+    reactants:[{f:"Mg", atoms:{Mg:1}, ans:3},{f:"N₂", atoms:{N:2}, ans:1}],
+    products:[{f:"Mg₃N₂", atoms:{Mg:3,N:2}, ans:1}] },
+  { tier:"Medium", type:"Decomposition", time:60, base:15,
+    reactants:[{f:"H₂O₂", atoms:{H:2,O:2}, ans:2}],
+    products:[{f:"H₂O", atoms:{H:2,O:1}, ans:2},{f:"O₂", atoms:{O:2}, ans:1}] },
+];
+
+const HARD_POOL = [
+  { tier:"Hard", type:"Combustion", time:75, base:20,
+    reactants:[{f:"C₆H₁₂O₆", atoms:{C:6,H:12,O:6}, ans:1},{f:"O₂", atoms:{O:2}, ans:6}],
+    products:[{f:"CO₂", atoms:{C:1,O:2}, ans:6},{f:"H₂O", atoms:{H:2,O:1}, ans:6}] },
+  { tier:"Hard", type:"Double Replacement", time:75, base:20,
+    reactants:[{f:"Al₂(SO₄)₃", atoms:{Al:2,S:3,O:12}, ans:1},{f:"CaCl₂", atoms:{Ca:1,Cl:2}, ans:3}],
+    products:[{f:"AlCl₃", atoms:{Al:1,Cl:3}, ans:2},{f:"CaSO₄", atoms:{Ca:1,S:1,O:4}, ans:3}] },
+  { tier:"Hard", type:"Single Replacement", time:75, base:20,
+    reactants:[{f:"Fe₂O₃", atoms:{Fe:2,O:3}, ans:1},{f:"CO", atoms:{C:1,O:1}, ans:3}],
+    products:[{f:"Fe", atoms:{Fe:1}, ans:2},{f:"CO₂", atoms:{C:1,O:2}, ans:3}] },
+  { tier:"Hard", type:"Combustion", time:75, base:20,
+    reactants:[{f:"C₂H₆", atoms:{C:2,H:6}, ans:2},{f:"O₂", atoms:{O:2}, ans:7}],
+    products:[{f:"CO₂", atoms:{C:1,O:2}, ans:4},{f:"H₂O", atoms:{H:2,O:1}, ans:6}] },
+  { tier:"Hard", type:"Combination", time:75, base:20,
+    reactants:[{f:"NH₃", atoms:{N:1,H:3}, ans:4},{f:"O₂", atoms:{O:2}, ans:5}],
+    products:[{f:"NO", atoms:{N:1,O:1}, ans:4},{f:"H₂O", atoms:{H:2,O:1}, ans:6}] },
+  { tier:"Hard", type:"Combustion", time:75, base:20,
+    reactants:[{f:"C₄H₁₀", atoms:{C:4,H:10}, ans:2},{f:"O₂", atoms:{O:2}, ans:13}],
+    products:[{f:"CO₂", atoms:{C:1,O:2}, ans:8},{f:"H₂O", atoms:{H:2,O:1}, ans:10}] },
+  { tier:"Hard", type:"Double Replacement", time:75, base:20,
+    reactants:[{f:"Ca₃(PO₄)₂", atoms:{Ca:3,P:2,O:8}, ans:1},{f:"H₂SO₄", atoms:{H:2,S:1,O:4}, ans:3}],
+    products:[{f:"H₃PO₄", atoms:{H:3,P:1,O:4}, ans:2},{f:"CaSO₄", atoms:{Ca:1,S:1,O:4}, ans:3}] },
+  { tier:"Hard", type:"Combustion", time:75, base:20,
+    reactants:[{f:"FeS₂", atoms:{Fe:1,S:2}, ans:4},{f:"O₂", atoms:{O:2}, ans:11}],
+    products:[{f:"Fe₂O₃", atoms:{Fe:2,O:3}, ans:2},{f:"SO₂", atoms:{S:1,O:2}, ans:8}] },
+  { tier:"Hard", type:"Redox", time:75, base:20,
+    reactants:[{f:"KMnO₄", atoms:{K:1,Mn:1,O:4}, ans:2},{f:"HCl", atoms:{H:1,Cl:1}, ans:16}],
+    products:[{f:"KCl", atoms:{K:1,Cl:1}, ans:2},{f:"MnCl₂", atoms:{Mn:1,Cl:2}, ans:2},{f:"Cl₂", atoms:{Cl:2}, ans:5},{f:"H₂O", atoms:{H:2,O:1}, ans:8}] },
+  { tier:"Hard", type:"Combustion", time:75, base:20,
+    reactants:[{f:"C₈H₁₈", atoms:{C:8,H:18}, ans:2},{f:"O₂", atoms:{O:2}, ans:25}],
+    products:[{f:"CO₂", atoms:{C:1,O:2}, ans:16},{f:"H₂O", atoms:{H:2,O:1}, ans:18}] },
+];
+
+// Fisher-Yates shuffle — does not mutate the source pool.
+function shuffled(arr){
+  const a = arr.slice();
+  for(let i=a.length-1; i>0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+// Builds one battle's worth of equations: 5 random Easy, then 5 random Medium, then 5 random Hard.
+function buildEquationSet(){
+  return [
+    ...shuffled(EASY_POOL).slice(0,5),
+    ...shuffled(MEDIUM_POOL).slice(0,5),
+    ...shuffled(HARD_POOL).slice(0,5),
+  ];
+}
+
+let EQUATIONS = buildEquationSet();
+
+/* ============ STATE ============ */
+let state = {
+  round: 0,
+  score: 0,
+  firstTry: 0,
+  speedBonus: 0,
+  totalSeconds: 0,
+  timer: null,
+  timeLeft: 0,
+  hasErred: false,
+  revealed: false,
+  coeffs: [],
+  student: {},
+  wormHealth: 100,
+  playerHealth: 100
+};
+
+/* ============ HELPERS ============ */
+function $(id){ return document.getElementById(id); }
+
+function showScreen(id){
+  ["screen-setup","screen-game","screen-results"].forEach(s=>{
+    $(s).classList.toggle("hidden", s !== id);
+  });
+}
+
+// Damage dealt per correct answer in a tier — also the penalty taken
+// by the player on a wrong try or a timeout in that same tier.
+function tierDamage(tier){
+  if(tier === "Easy") return 5;
+  if(tier === "Medium") return 7;
+  return 8; // Hard
+}
+
+function updateHealthBars(){
+  const w = Math.max(0, Math.round(state.wormHealth));
+  const p = Math.max(0, Math.round(state.playerHealth));
+  $("worm-hp-fill").style.width = w + "%";
+  $("worm-hp-text").textContent = w + "%";
+  $("player-hp-fill").style.width = p + "%";
+  $("player-hp-text").textContent = p + "%";
+}
+
+/* ---- Knife-attack animation: 'player' attacks the worm, 'worm' attacks the player ---- */
+function triggerAttack(attacker){
+  const knife = $("knife");
+  const wormFrame = document.querySelector("#fighter-worm .portrait-frame");
+  const playerFrame = document.querySelector("#fighter-player .portrait-frame");
+  if(!knife || !wormFrame || !playerFrame) return;
+
+  knife.classList.remove("fly-left","fly-right");
+  wormFrame.classList.remove("hit","lunge-left","lunge-right");
+  playerFrame.classList.remove("hit","lunge-left","lunge-right");
+  void knife.offsetWidth; // force reflow so the animation restarts every time
+
+  if(attacker === "player"){
+    // You land the hit — knife flies from your side (right) to the worm (left).
+    knife.classList.add("fly-left");
+    playerFrame.classList.add("lunge-left");
+    setTimeout(()=> wormFrame.classList.add("hit"), 380);
+    setTimeout(()=>{ playerFrame.classList.remove("lunge-left"); wormFrame.classList.remove("hit"); }, 850);
+  } else {
+    // The worm lands the hit — knife flies from the worm (left) to you (right).
+    knife.classList.add("fly-right");
+    wormFrame.classList.add("lunge-right");
+    setTimeout(()=> playerFrame.classList.add("hit"), 380);
+    setTimeout(()=>{ wormFrame.classList.remove("lunge-right"); playerFrame.classList.remove("hit"); }, 850);
+  }
+}
+
+/* ---- Orientation toggle (portrait / landscape layout) ---- */
+function applyOrientation(mode){
+  document.body.classList.toggle("landscape-mode", mode === "landscape");
+  const btn = $("orientation-toggle");
+  if(btn) btn.textContent = mode === "landscape" ? "🖥️ Landscape" : "📱 Portrait";
+  try{ localStorage.setItem("eqBalancerOrientation", mode); }catch(e){}
+}
+(function initOrientation(){
+  let saved = "portrait";
+  try{ saved = localStorage.getItem("eqBalancerOrientation") || "portrait"; }catch(e){}
+  applyOrientation(saved);
+  const btn = $("orientation-toggle");
+  if(btn){
+    btn.addEventListener("click", ()=>{
+      const isLandscape = document.body.classList.contains("landscape-mode");
+      applyOrientation(isLandscape ? "portrait" : "landscape");
+    });
+  }
+})();
+
+const ELEMENT_COLORS = {
+  H:{bg:"#F1EDE4", fg:"#0F1B2D"}, C:{bg:"#4A4A4A", fg:"#F1EDE4"},
+  N:{bg:"#5B8DEF", fg:"#0F1B2D"}, O:{bg:"#E2694F", fg:"#0F1B2D"},
+  Na:{bg:"#B383E0", fg:"#0F1B2D"}, Cl:{bg:"#7ED6A5", fg:"#0F1B2D"},
+  Mg:{bg:"#E0A85B", fg:"#0F1B2D"}, Zn:{bg:"#9AA5A0", fg:"#0F1B2D"},
+  Fe:{bg:"#B5651D", fg:"#F1EDE4"}, K:{bg:"#C99BE0", fg:"#0F1B2D"},
+  I:{bg:"#7B4B9E", fg:"#F1EDE4"}, Ca:{bg:"#5FBFAE", fg:"#0F1B2D"}, Mn:{bg:"#A57C3B", fg:"#F1EDE4"},
+  S:{bg:"#E8D24C", fg:"#0F1B2D"}, Al:{bg:"#C9CFCB", fg:"#0F1B2D"},
+  Pb:{bg:"#6E6E78", fg:"#F1EDE4"}, Ag:{bg:"#D6D9DC", fg:"#0F1B2D"},
+  Ba:{bg:"#8FBF7F", fg:"#0F1B2D"}, P:{bg:"#F0954D", fg:"#0F1B2D"},
+  default:{bg:"#D9A94D", fg:"#0F1B2D"}
+};
+
+function moleculeHTML(atoms){
+  let html = "";
+  for(const el in atoms){
+    const n = atoms[el];
+    const c = ELEMENT_COLORS[el] || ELEMENT_COLORS.default;
+    for(let i=0;i<n;i++){
+      html += `<span class="atom-dot" style="background:${c.bg};color:${c.fg}">${el}</span>`;
+    }
+  }
+  return `<div class="molecule-cluster">${html}</div>`;
+}
+
+const MOLECULE_DISPLAY_CAP = 8;
+function moleculeStackHTML(atoms, count){
+  const shown = Math.min(count, MOLECULE_DISPLAY_CAP);
+  let html = "";
+  for(let i=0;i<shown;i++) html += moleculeHTML(atoms);
+  if(count > MOLECULE_DISPLAY_CAP){
+    html += `<div class="molecule-more">×${count}</div>`;
+  }
+  return html;
+}
+
+function buildTicks(n){
+  // groups of 5 as tally marks (4 verticals + slash)
+  let html = "";
+  let full = Math.floor(n/5), rem = n%5;
+  for(let g=0; g<full; g++){
+    html += `<div class="tick-group">
+      <div class="tick"></div><div class="tick"></div><div class="tick"></div><div class="tick"></div>
+      <div class="tick-slash"></div>
+    </div>`;
+  }
+  if(rem>0){
+    html += `<div class="tick-group">`;
+    for(let i=0;i<rem;i++) html += `<div class="tick"></div>`;
+    html += `</div>`;
+  }
+  return html || `<span class="tally-count" style="margin-left:0;">0</span>`;
+}
+
+function computeSideTotals(species, coeffs, offset){
+  const totals = {};
+  species.forEach((sp, i)=>{
+    const c = coeffs[offset+i];
+    for(const el in sp.atoms){
+      totals[el] = (totals[el]||0) + sp.atoms[el]*c;
+    }
+  });
+  return totals;
+}
+
+/* ============ SETUP SCREEN ============ */
+$("btn-start").addEventListener("click", ()=>{
+  const name = $("in-name").value.trim();
+  const grade = $("in-grade").value.trim();
+  const section = $("in-section").value.trim();
+  const teacher = $("in-teacher").value;
+  const errBox = $("setup-error");
+
+  if(!name || !grade || !section || !teacher){
+    errBox.textContent = "⚠️ Please fill in your name, grade, section, and select your teacher before starting.";
+    errBox.classList.add("show");
+    return;
+  }
+  errBox.classList.remove("show");
+
+  state.student = {
+    name,
+    grade,
+    section,
+    teacher
+  };
+  EQUATIONS = buildEquationSet();
+  state.round = 0;
+  state.score = 0;
+  state.firstTry = 0;
+  state.speedBonus = 0;
+  state.totalSeconds = 0;
+  state.wormHealth = 100;
+  state.playerHealth = 100;
+  showScreen("screen-game");
+  const playerNameEl = document.querySelector("#fighter-player .fighter-name");
+  if(playerNameEl) playerNameEl.textContent = state.student.name || "You";
+  updateHealthBars();
+  loadRound();
+});
+
+$("btn-start-over").addEventListener("click", ()=>{
+  if(confirm("Start over? Your current battle progress will be lost.")){
+    clearInterval(state.timer);
+    showScreen("screen-setup");
+  }
+});
+
+/* ============ GAME SCREEN ============ */
+function loadRound(){
+  clearInterval(state.timer);
+  const eq = EQUATIONS[state.round];
+  state.hasErred = false;
+  state.revealed = false;
+  state.timeLeft = eq.time;
+  const levelNum = eq.tier === "Easy" ? 1 : (eq.tier === "Medium" ? 2 : 3);
+  $("hud-level").textContent = levelNum;
+  $("hud-round").textContent = `${state.round+1} of ${EQUATIONS.length}`;
+  $("hud-score").textContent = state.score;
+  $("hud-time").textContent = state.timeLeft;
+  $("hud-time").style.color = "var(--gold)";
+  $("tier-tag").textContent = eq.tier.toUpperCase();
+  $("type-tag").textContent = eq.type;
+  $("status-banner").className = "status-banner";
+  $("status-banner").textContent = "Set your coefficients, then hit Check.";
+  $("btn-check").textContent = "Check";
+  $("btn-reveal").disabled = false;
+  $("btn-reveal").style.opacity = "1";
+
+  // init coeffs: all species start at 1, flattened [reactants..., products...]
+  state.coeffs = [...eq.reactants, ...eq.products].map(()=>1);
+
+  renderEquation(eq);
+  renderLedger(eq);
+
+  state.timer = setInterval(()=>{
+    state.timeLeft--;
+    state.totalSeconds++;
+    $("hud-time").textContent = state.timeLeft;
+    if(state.timeLeft <= 10) $("hud-time").style.color = "var(--coral)";
+    if(state.timeLeft <= 0){
+      clearInterval(state.timer);
+      handleTimeUp(eq);
+    }
+  }, 1000);
+}
+
+function renderEquation(eq){
+  const rSide = $("formula-reactants");
+  const pSide = $("formula-products");
+  rSide.innerHTML = "";
+  pSide.innerHTML = "";
+
+  eq.reactants.forEach((sp,i)=>{
+    if(i>0){ const p = document.createElement("span"); p.className="formula-plus mid-plus"; p.textContent="+"; rSide.appendChild(p); }
+    rSide.appendChild(buildSpeciesEl(sp, i));
+  });
+  eq.products.forEach((sp,i)=>{
+    if(i>0){ const p = document.createElement("span"); p.className="formula-plus mid-plus"; p.textContent="+"; pSide.appendChild(p); }
+    pSide.appendChild(buildSpeciesEl(sp, eq.reactants.length+i));
+  });
+
+  renderChambers(eq);
+}
+
+function renderChambers(eq){
+  const rChamber = $("chamber-reactants");
+  const pChamber = $("chamber-products");
+  let rHtml = "";
+  eq.reactants.forEach((sp,i)=>{ rHtml += moleculeStackHTML(sp.atoms, state.coeffs[i]); });
+  let pHtml = "";
+  eq.products.forEach((sp,i)=>{ pHtml += moleculeStackHTML(sp.atoms, state.coeffs[eq.reactants.length+i]); });
+  rChamber.innerHTML = rHtml;
+  pChamber.innerHTML = pHtml;
+}
+
+function buildSpeciesEl(sp, idx){
+  const wrap = document.createElement("div");
+  wrap.className = "species";
+  wrap.innerHTML = `
+    <div class="coef-formula-row">
+      <div class="coef-stepper-v">
+        <button class="coef-btn" data-idx="${idx}" data-dir="1">▲</button>
+        <span class="coef-val" id="coef-${idx}">${state.coeffs[idx]}</span>
+        <button class="coef-btn" data-idx="${idx}" data-dir="-1">▼</button>
+      </div>
+      <div class="formula-caption">${sp.f}</div>
+    </div>
+  `;
+  return wrap;
+}
+
+document.addEventListener("click", (e)=>{
+  const btn = e.target.closest(".coef-btn");
+  if(!btn) return;
+  const idx = parseInt(btn.dataset.idx);
+  const dir = parseInt(btn.dataset.dir);
+  let v = state.coeffs[idx] + dir;
+  v = Math.max(1, Math.min(9, v));
+  state.coeffs[idx] = v;
+  $(`coef-${idx}`).textContent = v;
+  const eq = EQUATIONS[state.round];
+  renderChambers(eq);
+  renderLedger(eq);
+});
+
+function renderLedger(eq){
+  const rTotals = computeSideTotals(eq.reactants, state.coeffs, 0);
+  const pTotals = computeSideTotals(eq.products, state.coeffs, eq.reactants.length);
+  const elements = [...new Set([...Object.keys(rTotals), ...Object.keys(pTotals)])];
+
+  const ledger = $("ledger");
+  ledger.innerHTML = "";
+  let allMatch = true;
+
+  elements.forEach(el=>{
+    const rN = rTotals[el]||0, pN = pTotals[el]||0;
+    if(rN !== pN) allMatch = false;
+    const row = document.createElement("div");
+    row.className = "ledger-row";
+    row.innerHTML = `
+      <div class="el-symbol">${el}</div>
+      <div class="tally">${buildTicks(rN)}<span class="tally-count">${rN}</span></div>
+      <div class="tally">${buildTicks(pN)}<span class="tally-count">${pN}</span></div>
+    `;
+    ledger.appendChild(row);
+  });
+
+  return allMatch;
+}
+
+$("btn-check").addEventListener("click", ()=>{
+  const eq = EQUATIONS[state.round];
+
+  if(state.revealed){
+    // Answer was revealed — just move on, no points, no damage either way.
+    clearInterval(state.timer);
+    advance();
+    return;
+  }
+
+  const balanced = renderLedger(eq);
+  const dmg = tierDamage(eq.tier);
+
+  if(balanced){
+    clearInterval(state.timer);
+    const bonus = state.hasErred ? 0 : Math.round(state.timeLeft * (eq.base/eq.time) * 1.5);
+    state.score += eq.base + bonus;
+    state.speedBonus += bonus;
+    if(!state.hasErred) state.firstTry++;
+    state.wormHealth = Math.max(0, state.wormHealth - dmg);
+    updateHealthBars();
+    triggerAttack("player");
+    showFlash(true, bonus>0 ? `Balanced! Worm -${dmg}% (⚡+${bonus})` : `Balanced! Worm -${dmg}%`);
+    advance();
+  } else {
+    state.hasErred = true;
+    state.playerHealth = Math.max(0, state.playerHealth - dmg);
+    updateHealthBars();
+    triggerAttack("worm");
+    showFlash(false, `Not balanced — you take -${dmg}%`);
+    if(state.playerHealth <= 0){
+      clearInterval(state.timer);
+      setTimeout(finishGame, 700);
+    }
+  }
+});
+
+$("btn-reveal").addEventListener("click", ()=>{
+  const eq = EQUATIONS[state.round];
+  [...eq.reactants, ...eq.products].forEach((sp,i)=>{
+    state.coeffs[i] = sp.ans;
+    $(`coef-${i}`).textContent = sp.ans;
+  });
+  renderChambers(eq);
+  state.hasErred = true;
+  state.revealed = true;
+  renderLedger(eq);
+  $("btn-check").textContent = "Next item";
+  $("btn-reveal").disabled = true;
+  $("btn-reveal").style.opacity = "0.5";
+});
+
+function handleTimeUp(eq){
+  const dmg = tierDamage(eq.tier);
+  state.playerHealth = Math.max(0, state.playerHealth - dmg);
+  updateHealthBars();
+  triggerAttack("worm");
+  showFlash(false, `Time's up! You take -${dmg}%`);
+  [...eq.reactants, ...eq.products].forEach((sp,i)=>{
+    state.coeffs[i] = sp.ans;
+    $(`coef-${i}`).textContent = sp.ans;
+  });
+  renderChambers(eq);
+  renderLedger(eq);
+  setTimeout(advance, 900);
+}
+
+function advance(){
+  setTimeout(()=>{
+    $("hud-time").style.color = "var(--gold)";
+    if(state.wormHealth <= 0 || state.playerHealth <= 0){
+      finishGame();
+      return;
+    }
+    state.round++;
+    if(state.round >= EQUATIONS.length){
+      finishGame();
+    } else {
+      loadRound();
+    }
+  }, 700);
+}
+
+function showFlash(good, text){
+  const el = $("flash");
+  $("flash-text").textContent = text;
+  el.className = "feedback-flash show" + (good ? "" : " wrong");
+  setTimeout(()=> el.classList.remove("show"), 800);
+}
+
+/* ============ RESULTS SCREEN ============ */
+function finishGame(){
+  clearInterval(state.timer);
+  showScreen("screen-results");
+
+  const wormHP = Math.max(0, Math.round(state.wormHealth));
+  const playerHP = Math.max(0, Math.round(state.playerHealth));
+
+  let outcome, outcomeBonus, headline;
+  if(playerHP > wormHP){
+    outcome = "Victory"; outcomeBonus = 150; headline = "You defeated the Worm! 🎉";
+  } else if(playerHP < wormHP){
+    outcome = "Defeat"; outcomeBonus = 0; headline = "The Worm survives this time.";
+  } else {
+    outcome = "Draw"; outcomeBonus = 75; headline = "A dead-even battle!";
+  }
+
+  // Final score = points earned during the battle (base + speed bonuses)
+  // + remaining HP (rewards survival/accuracy) + a bonus for winning outright.
+  const finalScore = state.score + playerHP * 2 + outcomeBonus;
+  state.finalScore = finalScore;
+
+  $("results-headline").textContent = headline;
+  $("res-outcome").textContent = outcome;
+  $("res-worm-hp").textContent = wormHP + "%";
+  $("res-player-hp").textContent = playerHP + "%";
+  $("res-score").textContent = finalScore;
+  $("res-firsttry").textContent = `${state.firstTry} / ${EQUATIONS.length}`;
+  $("res-speed").textContent = state.speedBonus;
+  const m = Math.floor(state.totalSeconds/60), s = state.totalSeconds%60;
+  $("res-time").textContent = `${m}:${s.toString().padStart(2,"0")}`;
+
+  saveToLeaderboard(finalScore);
+  renderLeaderboard();
+  submitToMasterRecord();
+}
+
+function submitToMasterRecord(statusEl){
+  statusEl = statusEl || $("submit-status");
+  if(SCRIPT_URL.includes("PASTE_YOUR")){
+    if(statusEl){
+      statusEl.textContent = "Master Record link not configured yet.";
+      statusEl.style.color = "var(--coral)";
+    }
+    return;
+  }
+  if(statusEl) statusEl.textContent = "Submitting...";
+  const m = Math.floor(state.totalSeconds/60), s = state.totalSeconds%60;
+  const formData = new URLSearchParams();
+  formData.append("teacher", state.student.teacher || "");
+  formData.append("quizTitle", QUIZ_TITLE);
+  formData.append("studentName", state.student.name);
+  formData.append("grade", state.student.grade);
+  formData.append("section", state.student.section);
+  formData.append("score", state.score);
+  formData.append("time", `${m}:${s.toString().padStart(2,"0")}`);
+  formData.append("speedBonus", state.speedBonus);
+  formData.append("totalScore", state.finalScore);
+
+  fetch(SCRIPT_URL, { method: "POST", body: formData })
+    .then(()=>{
+      if(statusEl){ statusEl.textContent = "Submitted to Master Record."; statusEl.style.color = "var(--gold)"; }
+    })
+    .catch(()=>{
+      if(statusEl){ statusEl.textContent = "Could not submit — check your connection."; statusEl.style.color = "var(--coral)"; }
+    });
+}
+
+function saveToLeaderboard(finalScore){
+  let lb = [];
+  try{ lb = JSON.parse(localStorage.getItem(LB_KEY)) || []; }catch(e){ lb = []; }
+  lb.push({ name: state.student.name, score: finalScore, date: new Date().toLocaleDateString() });
+  lb.sort((a,b)=> b.score - a.score);
+  lb = lb.slice(0,10);
+  localStorage.setItem(LB_KEY, JSON.stringify(lb));
+}
+
+function renderLeaderboard(elId){
+  let lb = [];
+  try{ lb = JSON.parse(localStorage.getItem(LB_KEY)) || []; }catch(e){ lb = []; }
+  const el = $(elId || "leaderboard");
+  if(!el) return;
+  el.innerHTML = "";
+  if(lb.length===0){ el.innerHTML = `<p class="sub">No scores yet.</p>`; return; }
+  lb.forEach((row,i)=>{
+    const div = document.createElement("div");
+    div.className = "lb-row";
+    div.innerHTML = `<span><span class="lb-rank">#${i+1}</span> ${row.name}</span><span style="font-family:var(--mono); color:var(--gold);">${row.score}</span>`;
+    el.appendChild(div);
+  });
+}
+
+$("btn-view-lb").addEventListener("click", ()=>{
+  const wrap = $("lb-preview-wrap");
+  const isHidden = wrap.classList.contains("hidden");
+  if(isHidden) renderLeaderboard("leaderboard-preview");
+  wrap.classList.toggle("hidden", !isHidden);
+  $("btn-view-lb").textContent = isHidden ? "Hide Leaderboard" : "View Leaderboard";
+});
+
+$("btn-submit").addEventListener("click", ()=>{
+  submitToMasterRecord($("submit-status"));
+});
+
+$("btn-again").addEventListener("click", ()=>{
+  showScreen("screen-setup");
+  $("setup-error").classList.remove("show");
+});
+</script>
+</body>
+</html>
